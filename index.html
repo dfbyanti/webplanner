@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Pastel Life Planner</title>
+
+<style>
+body{
+margin:0;
+font-family:Segoe UI,sans-serif;
+background:linear-gradient(135deg,#fde2f3,#e0f2fe,#dcfce7);
+min-height:100vh;
+display:flex;
+justify-content:center;
+align-items:center;
+}
+
+.app{
+width:900px;
+background:white;
+padding:25px;
+border-radius:25px;
+box-shadow:0 25px 45px rgba(0,0,0,0.15);
+display:grid;
+grid-template-columns:2fr 1fr;
+gap:20px;
+position:relative;
+overflow:hidden;
+}
+
+.dec{
+position:absolute;
+width:150px;
+height:150px;
+border-radius:50%;
+opacity:.25;
+}
+
+.d1{background:#fbcfe8;top:-40px;left:-40px;}
+.d2{background:#bbf7d0;bottom:-50px;right:-50px;}
+.d3{background:#bfdbfe;top:40%;right:-50px;}
+
+h1{grid-column:span 2;text-align:center;}
+.clock{grid-column:span 2;text-align:center;font-size:24px;}
+
+/* DITAMBAHKAN: Styling untuk notifikasi internal */
+.notification{
+grid-column:span 2;
+background:#fecaca;
+color:#7f1d1d;
+padding:10px;
+border-radius:10px;
+margin-bottom:10px;
+display:none; /* Sembunyi default */
+text-align:center;
+font-size:14px;
+position:relative;
+}
+
+.notification.show{display:block;}
+
+.notification .dismiss{
+position:absolute;
+top:5px;
+right:10px;
+background:none;
+border:none;
+color:#7f1d1d;
+font-size:16px;
+cursor:pointer;
+}
+
+.card{
+background:#f8fafc;
+padding:18px;
+border-radius:20px;
+margin-bottom:15px;
+}
+
+input{
+width:100%;
+padding:10px;
+border:none;
+border-radius:14px;
+background:#eef2f7;
+margin-bottom:8px;
+}
+
+button{
+padding:6px 10px;
+border:none;
+border-radius:10px;
+cursor:pointer;
+font-size:12px;
+}
+
+.btn-add{
+width:100%;
+padding:12px;
+border-radius:16px;
+background:linear-gradient(135deg,#fbcfe8,#bfdbfe,#bbf7d0);
+font-weight:bold;
+}
+
+.btn-edit{background:#bfdbfe;}
+.btn-del{background:#fecaca;}
+
+li{
+background:white;
+padding:8px;
+border-radius:12px;
+margin-bottom:6px;
+display:flex;
+align-items:center;
+gap:6px;
+font-size:14px;
+justify-content: space-between;
+}
+
+li.done span{
+text-decoration:line-through;
+opacity:.6;
+}
+
+.task-text{
+flex:1;
+text-align: left;
+}
+
+.pomodoro{
+text-align:center;
+font-size:22px;
+margin:10px 0;
+}
+</style>
+</head>
+
+<body>
+
+<div class="app">
+
+<div class="dec d1"></div>
+<div class="dec d2"></div>
+<div class="dec d3"></div>
+
+<h1>Life Planner</h1>
+<div class="clock" id="clock"></div>
+
+<!-- DITAMBAHKAN: Div notifikasi internal -->
+<div id="notification" class="notification">
+<span id="notif-text"></span>
+<button class="dismiss" onclick="dismissNotif()">×</button>
+</div>
+
+<!-- LEFT -->
+<div>
+
+<div class="card">
+
+<label>Tanggal</label>
+<input type="date" id="date">
+
+<label>Task</label>
+<input id="task">
+
+<label>Deadline</label>
+<input type="date" id="deadline">
+
+<button class="btn-add" onclick="addTask()">Tambah</button>
+
+<ul id="list"></ul>
+
+</div>
+
+</div>
+
+<!-- RIGHT -->
+<div>
+
+<div class="card">
+
+<h3>Pomodoro</h3>
+
+<div class="pomodoro" id="pomo">30:00</div>
+
+<button onclick="startPomo()">Start</button>
+<button onclick="resetPomo()">Reset</button>
+
+</div>
+
+<div class="card">
+
+<h3>Music</h3>
+
+<!-- ✅ LINK SPOTIFY KAMU -->
+<iframe
+style="border-radius:12px"
+src="https://open.spotify.com/embed/playlist/5itlraWcBZfKuwiAkeZjSb"
+width="100%" height="200"
+frameborder="0"
+allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture">
+</iframe>
+
+</div>
+
+</div>
+
+</div>
+
+<script>
+
+// CLOCK
+setInterval(()=>{
+let d=new Date();
+clock.innerText=
+String(d.getHours()).padStart(2,"0")+":"+
+String(d.getMinutes()).padStart(2,"0")+":"+
+String(d.getSeconds()).padStart(2,"0");
+},1000);
+
+// DATE
+const today=new Date().toISOString().split("T")[0];
+date.value=today;
+deadline.value=today;
+
+// STORAGE
+let data=JSON.parse(localStorage.getItem("planner"))||{};
+save();
+
+function save(){
+localStorage.setItem("planner",JSON.stringify(data));
+}
+
+// ADD
+function addTask(){
+
+if(task.value=="")return alert("Isi dulu!");
+
+const d=date.value;
+
+if(!data[d])data[d]=[];
+
+data[d].push({
+text:task.value,
+done:false,
+deadline:deadline.value,
+notified:false
+});
+
+save();
+render();
+task.value="";
+}
+
+// RENDER
+function render(){
+
+list.innerHTML="";
+const d=date.value;
+
+if(!data[d])return;
+
+data[d].forEach((t,i)=>{
+
+const li=document.createElement("li");
+
+// CHECK
+const c=document.createElement("input");
+c.type="checkbox";
+c.checked=t.done;
+
+c.onchange=()=>{
+t.done=c.checked;
+save();
+render();
+};
+
+// TEXT
+const s=document.createElement("span");
+s.className="task-text";
+// PERBAIKAN: Format deadline lebih readable (misalnya "10 Okt 2023")
+const deadlineDate = new Date(t.deadline);
+const formattedDeadline = deadlineDate.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+s.innerText=t.text+" (Deadline: "+formattedDeadline+")";
+
+if(t.done)li.classList.add("done");
+
+// EDIT
+const e=document.createElement("button");
+e.className="btn-edit";
+e.innerText="✏️";
+
+e.onclick=()=>{
+
+const newText=prompt("Edit task:",t.text);
+
+if(newText){
+t.text=newText;
+save();
+render();
+}
+
+};
+
+// DELETE
+const del=document.createElement("button");
+del.className="btn-del";
+del.innerText="🗑️";
+
+del.onclick=()=>{
+
+if(confirm("Hapus task ini?")){
+data[d].splice(i,1);
+save();
+render();
+}
+
+};
+
+li.append(c,s,e,del);
+list.append(li);
+
+});
+
+}
+
+date.onchange=render;
+render();
+
+// DITAMBAHKAN: Fungsi dismiss notifikasi
+function dismissNotif(){
+notification.classList.remove("show");
+}
+
+// DITAMBAHKAN: Check deadline internal (update div, bukan popup)
+setInterval(checkDeadline,60000);
+
+function checkDeadline(){
+
+const now=new Date();
+let hasNotif=false;
+
+for(let d in data){
+
+data[d].forEach(t=>{
+
+const dead=new Date(t.deadline);
+const diff=dead-now;
+
+if(diff<=86400000 && diff>0 && !t.notified){
+
+notifText.innerText="Deadline besok: "+t.text+" ("+t.deadline+")";
+notification.classList.add("show");
+hasNotif=true;
+
+t.notified=true;
+save();
+}
+
+});
+
+}
+
+if(!hasNotif){
+notification.classList.remove("show");
+}
+}
+
+// POMODORO
+let time=1800;
+let timer;
+
+function startPomo(){
+
+if(timer)return;
+
+timer=setInterval(()=>{
+
+time--;
+
+let m=Math.floor(time/60);
+let s=time%60;
+
+pomo.innerText=
+String(m).padStart(2,"0")+":"+
+String(s).padStart(2,"0");
+
+if(time<=0){
+clearInterval(timer);
+timer=null;
+alert("Pomodoro selesai! 🎉");
+}
+
+},1000);
+}
+
+function resetPomo(){
+
+clearInterval(timer);
+timer=null;
+time=1800;
+pomo.innerText="30:00";
+
+}
+</script>
+
+</body>
+</html>
